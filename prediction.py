@@ -10,18 +10,43 @@ from scipy import signal
 import pandas as pd
 import time
 import pickle
-import pyautogui
 import re
+import datetime
 
-from collections import deque 
+from collections import deque
 
 # Suppress sklearn warnings
 import warnings
 warnings.filterwarnings("ignore", category=UserWarning)
 
+# ==================== CONFIGURATION ====================
+COM_PORT = 'COM3'
+BAUD_RATE = 115200
+SAMPLING_RATE = 512
+BUFFER_SIZE = 512
+
+# Cooldown between predictions to prevent rapid-fire motor commands
+PREDICTION_COOLDOWN = 5.0  # seconds
+
+# ==================== LOGGING ====================
+def log(msg):
+    """Print a timestamped log message"""
+    ts = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
+    print(f"[{ts}] {msg}")
+
+def log_section(title):
+    """Print a section header"""
+    print(f"\n{'='*60}")
+    print(f"  {title}")
+    print(f"{'='*60}")
+
+# ==================== SIGNAL PROCESSING ====================
 def setup_filters(sampling_rate):
+    log(f"Setting up filters — Sampling rate: {sampling_rate} Hz")
     b_notch, a_notch = signal.iirnotch(50.0 / (0.5 * sampling_rate), 30.0)
+    log(f"  ✅ 50 Hz Notch filter created (powerline noise removal)")
     b_bandpass, a_bandpass = signal.butter(4, [0.5 / (0.5 * sampling_rate), 30.0 / (0.5 * sampling_rate)], 'band')
+    log(f"  ✅ 0.5–30 Hz Bandpass filter created (EEG range)")
     return b_notch, a_notch, b_bandpass, a_bandpass
 
 def process_eeg_data(data, b_notch, a_notch, b_bandpass, a_bandpass):
@@ -48,45 +73,98 @@ def calculate_additional_features(segment, sampling_rate):
     spectral_slope = np.polyfit(log_f, log_psd, 1)[0]
     return {'peak_frequency': peak_frequency, 'spectral_centroid': spectral_centroid, 'spectral_slope': spectral_slope}
 
+# ==================== MODEL & SERIAL ====================
 def load_model_and_scaler():
+    log("Loading ML model and scaler...")
     with open('model.pkl', 'rb') as f:
         clf = pickle.load(f)
+    log(f"  ✅ Model loaded — Type: {type(clf).__name__}")
+    if hasattr(clf, 'classes_'):
+        log(f"  Classes: {clf.classes_}")
+    if hasattr(clf, 'n_features_in_'):
+        log(f"  Features expected: {clf.n_features_in_}")
+    
     with open('scaler.pkl', 'rb') as f:
         scaler = pickle.load(f)
+    log(f"  ✅ Scaler loaded — Type: {type(scaler).__name__}")
     return clf, scaler
 
 def clean_serial_data(raw_data):
-    """Clean and validate serial data"""
+    """Clean and validate serial data from Arduino"""
     if not raw_data:
         return None
-        
-    # Remove null bytes and other non-printable characters except digits, dots, and minus
+    
+    # Skip Arduino status/log messages (non-numeric lines)
+    if any(tag in raw_data for tag in ['RACK:', 'READY', 'ARDUINO', 'MODE:', 'STATUS', 'APPROVED', 
+                                        'REJECTED', 'MOTOR', 'SPEED', 'BUSY', 'EMERGENCY', 'COUNT',
+                                        '===', 'STOPPED']):
+        return None
+    
+    # Remove non-numeric characters
     cleaned = re.sub(r'[^\d\.\-]', '', raw_data)
     
-    # Check if we have a valid number
     if cleaned and cleaned.replace('.', '').replace('-', '').isdigit():
-        # Ensure we don't have multiple decimal points or invalid formats
         if cleaned.count('.') <= 1 and cleaned.count('-') <= 1:
             return cleaned
     return None
 
 def initialize_serial(com_port, baud_rate, max_retries=5):
-    """Initialize serial connection with retries"""
+    """Initialize serial connection with retries and detailed logging"""
+    log(f"Connecting to Arduino on {com_port} at {baud_rate} baud...")
+    
     for attempt in range(max_retries):
         try:
             ser = serial.Serial(com_port, baud_rate, timeout=1)
-            print(f"Successfully connected to {com_port} at {baud_rate} baud")
-            # Flush buffers to clear any garbage data
+            log(f"  ✅ Connected on attempt {attempt + 1}")
+            
+            # Explicitly reset Arduino via DTR
+            ser.setDTR(False)
+            time.sleep(1)
+            ser.flushInput()
+            ser.setDTR(True)  # This triggers the reset on Uno
+            time.sleep(2)     # Wait for bootloader
+            
+            log(f"  ✅ Arduino reset triggered")
+            
+            # Clear junk/bootloader messages
             ser.reset_input_buffer()
-            ser.reset_output_buffer()
-            time.sleep(2)  # Allow Arduino to reset
+            while ser.in_waiting:
+                startup_msg = ser.readline().decode('latin-1', errors='ignore').strip()
+                if startup_msg and "ARDUINO_READY" in startup_msg:
+                    log(f"  📡 Arduino READY: {startup_msg}")
+            
+            log(f"  ✅ Serial stream active")
             return ser
+            
         except serial.SerialException as e:
-            print(f"Attempt {attempt + 1}/{max_retries} failed: {e}")
+            log(f"  ❌ Attempt {attempt + 1}/{max_retries} failed: {e}")
             if attempt < max_retries - 1:
+                log(f"  ⏳ Retrying in 2s...")
                 time.sleep(2)
             else:
                 raise e
+
+def send_command(ser, command):
+    """Send a command to Arduino and log text responses (filtering out EEG data)"""
+    log(f"📤 Sending to Arduino: {command}")
+    ser.write(f"{command}\n".encode())
+    ser.flush()
+    
+    # Wait briefly and filter response
+    time.sleep(0.1)
+    responses = []
+    while ser.in_waiting:
+        try:
+            resp = ser.readline().decode('latin-1').strip()
+            if resp:
+                # If response is just a number (EEG data), skip logging it
+                is_numeric = re.match(r'^\d+$', resp) or re.match(r'^\d+\.\d+$', resp)
+                if not is_numeric:
+                    log(f"📡 Arduino response: {resp}")
+                    responses.append(resp)
+        except:
+            pass
+    return responses
 
 def get_feature_array(features):
     """Convert features to array in consistent order"""
@@ -97,47 +175,67 @@ def get_feature_array(features):
     ]
     return np.array([[features[key] for key in feature_order]])
 
+# ==================== MAIN ====================
 def main():
-    COM_PORT = 'COM3'  # Change this to your actual COM port
-    BAUD_RATE = 115200
+    log_section("🧠 BCI QUALITY INSPECTION SYSTEM")
+    print(f"  Brain-Controlled Product Approve/Reject")
+    print(f"  Relaxed (Class 0) = APPROVE — product passes through")
+    print(f"  Focused (Class 1) = REJECT  — rack pushes product off")
+    print(f"{'='*60}")
+    
+    log(f"Config: {COM_PORT} @ {BAUD_RATE} baud | Buffer: {BUFFER_SIZE} samples")
+    log(f"Cooldown between predictions: {PREDICTION_COOLDOWN}s")
     
     try:
-        # Initialize serial connection
+        # Initialize serial
         ser = initialize_serial(COM_PORT, BAUD_RATE)
         
-        # Load ML model and scaler
+        # Load ML model
         clf, scaler = load_model_and_scaler()
-        print("Model and scaler loaded successfully")
-        
-        # Print model information for debugging
-        print(f"Model type: {type(clf)}")
-        if hasattr(clf, 'classes_'):
-            print(f"Model classes: {clf.classes_}")
-        if hasattr(clf, 'n_features_in_'):
-            print(f"Number of features expected: {clf.n_features_in_}")
         
         # Setup filters
-        b_notch, a_notch, b_bandpass, a_bandpass = setup_filters(512)
-        print("Filters initialized")
+        b_notch, a_notch, b_bandpass, a_bandpass = setup_filters(SAMPLING_RATE)
         
         # Data buffer
-        buffer = deque(maxlen=512)
+        buffer = deque(maxlen=BUFFER_SIZE)
         
         # Statistics
         valid_readings = 0
         invalid_readings = 0
-        predictions_count = {0: 0, 1: 0}
+        empty_readings = 0
+        approved_count = 0
+        rejected_count = 0
+        total_predictions = 0
+        last_prediction_time = 0
+        total_lines_read = 0
         
-        print("Starting EEG data processing...")
-        print("Press Ctrl+C to stop")
-        print("Try different mental states to see if predictions change")
+        log_section("🔴 LIVE INSPECTION STARTED")
+        log("Collecting EEG data... Press Ctrl+C to stop")
+        log("Maintain mental state for accurate predictions")
+        log("Showing raw serial debug logs: DISABLED (Timing Mode)\n")
         
         while True:
             try:
                 # Read serial data
-                raw_data = ser.readline().decode('latin-1').strip()
+                raw_bytes = ser.readline()
+                total_lines_read += 1
                 
-                # Clean and validate data
+                # Check for empty/timeout reads
+                if not raw_bytes or raw_bytes == b'':
+                    empty_readings += 1
+                    if empty_readings % 50 == 0:
+                        # Only log timeouts if they persist
+                        pass 
+                    continue
+                
+                raw_data = raw_bytes.decode('latin-1').strip()
+                
+                # Skip empty strings after decode
+                if not raw_data:
+                    empty_readings += 1
+                    continue
+                
+                # Clean and validate
                 cleaned_data = clean_serial_data(raw_data)
                 
                 if cleaned_data:
@@ -146,10 +244,7 @@ def main():
                         buffer.append(eeg_value)
                         valid_readings += 1
                         
-                        # Print progress every 100 valid readings
-                        if valid_readings % 100 == 0:
-                            print(f"Valid readings: {valid_readings}, Invalid: {invalid_readings}")
-                            print(f"Prediction distribution - Class 0: {predictions_count[0]}, Class 1: {predictions_count[1]}")
+                        # Silent progress
                         
                     except ValueError:
                         invalid_readings += 1
@@ -159,28 +254,33 @@ def main():
                     continue
 
                 # Process when buffer is full
-                if len(buffer) == 512:
+                if len(buffer) == BUFFER_SIZE:
+                    current_time = time.time()
+                    
+                    # Cooldown check
+                    if current_time - last_prediction_time < PREDICTION_COOLDOWN:
+                        buffer.clear()
+                        continue
+                    
+                    log(f"\n{'─'*50}")
+                    log(f"🔍 INSPECTION #{total_predictions + 1} START — {datetime.datetime.now().strftime('%H:%M:%S.%f')[:-3]}")
+                    log(f"{'─'*50}")
+                    
+                    # Only log errors/warnings now
+                    
                     buffer_array = np.array(buffer)
+                    # Suppressed detailed buffer stats to focus on timing
                     
                     # Process EEG data
                     processed_data = process_eeg_data(buffer_array, b_notch, a_notch, b_bandpass, a_bandpass)
                     
                     # Extract features
-                    psd_features = calculate_psd_features(processed_data, 512)
-                    additional_features = calculate_additional_features(processed_data, 512)
+                    psd_features = calculate_psd_features(processed_data, SAMPLING_RATE)
+                    additional_features = calculate_additional_features(processed_data, SAMPLING_RATE)
                     features = {**psd_features, **additional_features}
                     
-                    # Print feature values for debugging
-                    if predictions_count[0] + predictions_count[1] < 5:  # Only print first few
-                        print("\n=== FEATURE DEBUG ===")
-                        for key, value in features.items():
-                            print(f"{key}: {value:.4f}")
-                        print("====================\n")
-                    
-                    # FIXED: Create feature array with consistent column names
+                    # Scale and predict
                     feature_array = get_feature_array(features)
-                    
-                    # Create DataFrame with correct column names
                     df = pd.DataFrame(feature_array, columns=[
                         'E_alpha', 'E_beta', 'E_theta', 'E_delta',
                         'alpha_beta_ratio', 'peak_frequency', 
@@ -189,59 +289,84 @@ def main():
                     
                     X_scaled = scaler.transform(df)
                     
-                    # Get prediction probabilities for debugging
+                    # Get probabilities
+                    prob_msg = ""
                     if hasattr(clf, 'predict_proba'):
-                        probabilities = clf.predict_proba(X_scaled)
-                        print(f"Prediction probabilities: {probabilities}")
+                        probs = clf.predict_proba(X_scaled)[0]
+                        prob_msg = f" (Approve: {probs[0]:.2f} | Reject: {probs[1]:.2f})"
                     
                     prediction = clf.predict(X_scaled)
                     pred_class = int(prediction[0])
+                    total_predictions += 1
+                    last_prediction_time = current_time
                     
-                    # Update prediction counts
-                    predictions_count[pred_class] += 1
+                    log(f"  🧠 Prediction Complete: Class {pred_class}{prob_msg}")
                     
-                    print(f"Predicted Class: {pred_class}")
-                    print(f"Total predictions - Class 0: {predictions_count[0]}, Class 1: {predictions_count[1]}")
-                    
-                    # Execute actions based on prediction
+                    # Execute action based on prediction
                     if pred_class == 0:
-                        print("*** ACTION: Pressing SPACE key ***")
-                        pyautogui.keyDown('space')
-                        time.sleep(0.3)  # Reduced duration
-                        pyautogui.keyUp('space')
+                        approved_count += 1
+                        log(f"  ✅ DECISION: APPROVE — Product passes")
+                        log(f"  📤 Sending 'APPROVE' command at {datetime.datetime.now().strftime('%H:%M:%S.%f')[:-3]}")
+                        send_command(ser, "APPROVE")
                         
                     elif pred_class == 1:
-                        print("*** ACTION: Pressing W key ***")
-                        pyautogui.keyDown('w')
-                        time.sleep(0.3)  # Reduced duration
-                        pyautogui.keyUp('w')
+                        rejected_count += 1
+                        log(f"  ❌ DECISION: REJECT — Initializing Rack Push")
+                        log(f"  📤 Sending 'MOTOR_REJECT' command at {datetime.datetime.now().strftime('%H:%M:%S.%f')[:-3]}")
+                        send_command(ser, "MOTOR_REJECT")
+                        log(f"  ⚙ Motor Cycle: ~4.0s (1.5s push + 1.0s pause + 1.5s retract)")
                     
-                    # Clear buffer for next segment
+                    # Cooldown timer
+                    log(f"\n  ⏳ Cooldown Period: {PREDICTION_COOLDOWN}s started...")
+                    for i in range(int(PREDICTION_COOLDOWN), 0, -1):
+                        if i % 2 == 0 or i <= 3: # Log every 2s, then every second
+                            print(f"     ... {i}s remaining")
+                        time.sleep(1)
+                    log(f"  ✅ Cooldown Complete. Ready for next cycle.\n")
+                    
+                    # Clear buffer for next prediction
                     buffer.clear()
                 
             except KeyboardInterrupt:
-                print("\nUser interrupted the process")
+                log("\n⛔ User interrupted — stopping inspection")
                 break
             except Exception as e:
-                print(f'Processing error: {e}')
+                log(f"⚠ Processing error: {e}")
                 continue
                 
     except serial.SerialException as e:
-        print(f"Serial port error: {e}")
+        log(f"❌ Serial port error: {e}")
     except FileNotFoundError as e:
-        print(f"File error: {e}")
+        log(f"❌ File error: {e}")
+        log(f"Make sure model.pkl and scaler.pkl exist in the working directory")
     except Exception as e:
-        print(f"Unexpected error: {e}")
+        log(f"❌ Unexpected error: {e}")
     finally:
         # Cleanup
         try:
             if 'ser' in locals() and ser.is_open:
+                log("Sending STOP command to Arduino...")
+                send_command(ser, "STOP")
                 ser.close()
-                print("Serial port closed")
+                log("Serial port closed")
         except:
             pass
-        print(f"Final stats - Valid: {valid_readings}, Invalid: {invalid_readings}")
-        print(f"Final prediction distribution - Class 0: {predictions_count[0]}, Class 1: {predictions_count[1]}")
+        
+        log_section("📋 FINAL INSPECTION REPORT")
+        try:
+            log(f"  Total lines read : {total_lines_read:,}")
+            log(f"  Valid readings   : {valid_readings:,}")
+            log(f"  Invalid readings : {invalid_readings:,}")
+            log(f"  Empty readings   : {empty_readings:,}")
+            log(f"  Total predictions: {total_predictions}")
+            log(f"  ✅ Approved      : {approved_count}")
+            log(f"  ❌ Rejected      : {rejected_count}")
+            if total_predictions > 0:
+                log(f"  Approve rate     : {approved_count/total_predictions*100:.1f}%")
+                log(f"  Reject rate      : {rejected_count/total_predictions*100:.1f}%")
+        except:
+            pass
+        print(f"{'='*60}\n")
 
 if __name__ == '__main__':
     main()
