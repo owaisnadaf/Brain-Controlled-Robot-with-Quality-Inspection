@@ -1,0 +1,177 @@
+[2026-02-18 14:34:02.276] [INFO] 
+[2026-02-18 14:34:02.277] [INFO] ================================================================================
+[2026-02-18 14:34:02.277] [INFO]   🧠 BCI PREDICTION SYSTEM
+[2026-02-18 14:34:02.278] [INFO] ================================================================================
+[2026-02-18 14:34:02.278] [INFO] Session started at 2026-02-18 14:34:02.278959
+[2026-02-18 14:34:02.279] [INFO] Log file: prediction_logs/session_20260218_143402.log
+[2026-02-18 14:34:04.786] [INFO] ✅ Model loaded: RandomForestClassifier
+[2026-02-18 14:34:04.786] [INFO] Connecting to Arduino on COM3...
+[2026-02-18 14:34:04.792] [INFO]   ✅ Connected
+[2026-02-18 14:34:19.067] [INFO] 
+[2026-02-18 14:34:19.068] [INFO] ================================================================================
+[2026-02-18 14:34:19.069] [INFO]   🔴 CONTINUOUS PREDICTION MODE
+[2026-02-18 14:34:19.070] [INFO] ================================================================================
+[2026-02-18 14:34:19.071] [INFO] Cooldown: 2.0s | Confidence threshold: 60%
+[2026-02-18 14:34:19.072] [INFO] 
+📊 Legend:
+[2026-02-18 14:34:19.074] [INFO]    ✅ = APPROVE (relaxed)
+[2026-02-18 14:34:19.075] [INFO]    ❌ = REJECT (focused)
+[2026-02-18 14:34:19.076] [INFO]    🤔 = UNSURE (low confidence)
+[2026-02-18 14:34:19.078] [INFO] --------------------------------------------------
+[2026-02-18 14:34:19.168] [INFO] 🤔 RELAXED  | Approve: 57.0% | Reject: 43.0% | Conf: 57.0% | A/B: 22.428
+[2026-02-18 14:34:19.169] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:19.270] [INFO] ❌ FOCUSED  | Approve: 21.3% | Reject: 78.7% | Conf: 78.7% | A/B: 2.332
+[2026-02-18 14:34:19.271] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:34:19.272] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:34:19.272] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:21.300] [INFO] ✅ RELAXED  | Approve: 66.2% | Reject: 33.8% | Conf: 66.2% | A/B: 0.765
+[2026-02-18 14:34:21.301] [INFO]    → ✅ Sending APPROVE
+[2026-02-18 14:34:21.302] [INFO] 📤 Sending: APPROVE
+[2026-02-18 14:34:21.302] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:23.327] [INFO] 🤔 RELAXED  | Approve: 54.8% | Reject: 45.2% | Conf: 54.8% | A/B: 1.883
+[2026-02-18 14:34:23.328] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:24.331] [INFO] ❌ FOCUSED  | Approve: 17.4% | Reject: 82.6% | Conf: 82.6% | A/B: 3.568
+[2026-02-18 14:34:24.332] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:34:24.332] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:34:24.333] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:26.359] [INFO] ✅ RELAXED  | Approve: 66.9% | Reject: 33.1% | Conf: 66.9% | A/B: 0.181
+[2026-02-18 14:34:26.360] [INFO]    → ✅ Sending APPROVE
+[2026-02-18 14:34:26.360] [INFO] 📤 Sending: APPROVE
+[2026-02-18 14:34:26.361] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:28.384] [INFO] 🤔 FOCUSED  | Approve: 45.4% | Reject: 54.6% | Conf: 54.6% | A/B: 0.327
+[2026-02-18 14:34:28.385] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:29.389] [INFO] 🤔 FOCUSED  | Approve: 41.4% | Reject: 58.6% | Conf: 58.6% | A/B: 0.537
+[2026-02-18 14:34:29.390] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:30.392] [INFO] ❌ FOCUSED  | Approve: 34.6% | Reject: 65.4% | Conf: 65.4% | A/B: 1.907
+[2026-02-18 14:34:30.393] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:34:30.393] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:34:30.394] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:32.420] [INFO] 🤔 RELAXED  | Approve: 57.6% | Reject: 42.4% | Conf: 57.6% | A/B: 0.204
+[2026-02-18 14:34:32.421] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:33.442] [INFO] 🤔 RELAXED  | Approve: 55.0% | Reject: 45.0% | Conf: 55.0% | A/B: 0.387
+[2026-02-18 14:34:33.443] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:34.446] [INFO] 🤔 FOCUSED  | Approve: 45.7% | Reject: 54.3% | Conf: 54.3% | A/B: 0.197
+[2026-02-18 14:34:34.447] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:35.450] [INFO] ❌ FOCUSED  | Approve: 11.6% | Reject: 88.4% | Conf: 88.4% | A/B: 4.375
+[2026-02-18 14:34:35.451] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:34:35.451] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:34:35.452] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:37.477] [INFO] ❌ FOCUSED  | Approve: 19.5% | Reject: 80.5% | Conf: 80.5% | A/B: 1.584
+[2026-02-18 14:34:37.477] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:34:37.478] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:34:37.479] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:39.504] [INFO] ✅ RELAXED  | Approve: 60.9% | Reject: 39.1% | Conf: 60.9% | A/B: 6.724
+[2026-02-18 14:34:39.505] [INFO]    → ✅ Sending APPROVE
+[2026-02-18 14:34:39.505] [INFO] 📤 Sending: APPROVE
+[2026-02-18 14:34:39.506] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:41.510] [INFO] ✅ RELAXED  | Approve: 72.2% | Reject: 27.8% | Conf: 72.2% | A/B: 0.824
+[2026-02-18 14:34:41.511] [INFO]    → ✅ Sending APPROVE
+[2026-02-18 14:34:41.512] [INFO] 📤 Sending: APPROVE
+[2026-02-18 14:34:41.513] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:43.520] [INFO] ❌ FOCUSED  | Approve: 33.4% | Reject: 66.6% | Conf: 66.6% | A/B: 0.635
+[2026-02-18 14:34:43.520] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:34:43.521] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:34:43.522] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:45.551] [INFO] 🤔 FOCUSED  | Approve: 47.4% | Reject: 52.6% | Conf: 52.6% | A/B: 0.450
+[2026-02-18 14:34:45.552] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:46.571] [INFO] 🤔 RELAXED  | Approve: 58.4% | Reject: 41.6% | Conf: 58.4% | A/B: 0.551
+[2026-02-18 14:34:46.572] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:47.574] [INFO] 🤔 RELAXED  | Approve: 55.1% | Reject: 44.9% | Conf: 55.1% | A/B: 0.281
+[2026-02-18 14:34:47.575] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:48.578] [INFO] ✅ RELAXED  | Approve: 75.4% | Reject: 24.6% | Conf: 75.4% | A/B: 0.411
+[2026-02-18 14:34:48.578] [INFO]    → ✅ Sending APPROVE
+[2026-02-18 14:34:48.579] [INFO] 📤 Sending: APPROVE
+[2026-02-18 14:34:48.580] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:50.585] [INFO] 🤔 RELAXED  | Approve: 53.6% | Reject: 46.4% | Conf: 53.6% | A/B: 0.178
+[2026-02-18 14:34:50.586] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:51.589] [INFO] 🤔 RELAXED  | Approve: 53.7% | Reject: 46.3% | Conf: 53.7% | A/B: 0.697
+[2026-02-18 14:34:51.589] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:52.591] [INFO] ❌ FOCUSED  | Approve: 24.5% | Reject: 75.5% | Conf: 75.5% | A/B: 1.942
+[2026-02-18 14:34:52.592] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:34:52.593] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:34:52.593] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:54.621] [INFO] ❌ FOCUSED  | Approve: 20.7% | Reject: 79.3% | Conf: 79.3% | A/B: 0.801
+[2026-02-18 14:34:54.622] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:34:54.622] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:34:54.623] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:56.646] [INFO] ❌ FOCUSED  | Approve: 35.1% | Reject: 64.9% | Conf: 64.9% | A/B: 0.952
+[2026-02-18 14:34:56.647] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:34:56.648] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:34:56.649] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:34:58.700] [INFO] 🤔 FOCUSED  | Approve: 41.3% | Reject: 58.7% | Conf: 58.7% | A/B: 0.141
+[2026-02-18 14:34:58.701] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:34:59.696] [INFO] 🤔 FOCUSED  | Approve: 41.5% | Reject: 58.5% | Conf: 58.5% | A/B: 3.989
+[2026-02-18 14:34:59.697] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:35:00.700] [INFO] 🤔 RELAXED  | Approve: 58.1% | Reject: 41.9% | Conf: 58.1% | A/B: 1.353
+[2026-02-18 14:35:00.700] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:35:01.702] [INFO] ❌ FOCUSED  | Approve: 20.4% | Reject: 79.6% | Conf: 79.6% | A/B: 2.110
+[2026-02-18 14:35:01.702] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:35:01.703] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:35:01.704] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:35:03.731] [INFO] ❌ FOCUSED  | Approve: 37.7% | Reject: 62.3% | Conf: 62.3% | A/B: 6.094
+[2026-02-18 14:35:03.732] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:35:03.732] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:35:03.733] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:35:04.629] [INFO] 
+⛔ Continuous prediction stopped
+[2026-02-18 14:35:04.630] [INFO] 
+[2026-02-18 14:35:04.631] [INFO] ================================================================================
+[2026-02-18 14:35:04.631] [INFO]   📊 SESSION SUMMARY
+[2026-02-18 14:35:04.632] [INFO] ================================================================================
+[2026-02-18 14:35:04.634] [INFO] 
+Total predictions: 31
+[2026-02-18 14:35:04.635] [INFO]   ✅ APPROVE decisions: 14 (45.2%)
+[2026-02-18 14:35:04.636] [INFO]   ❌ REJECT decisions: 17 (54.8%)
+[2026-02-18 14:35:04.636] [INFO]   🤔 UNSURE (conf < 60%): 15 (48.4%)
+[2026-02-18 14:35:04.636] [INFO]   📈 Confident decisions: 16 (51.6%)
+[2026-02-18 14:35:04.638] [INFO] 
+Average confidence (confident only): 72.8%
+[2026-02-18 14:35:04.639] [INFO] 
+Average Alpha/Beta Ratio: 2.220
+[2026-02-18 14:35:04.680] [INFO] 
+📁 Detailed predictions saved to: prediction_logs/continuous_20260218_143504.csv
+[2026-02-18 14:35:10.300] [INFO] 
+[2026-02-18 14:35:10.302] [INFO] ================================================================================
+[2026-02-18 14:35:10.303] [INFO]   🔴 CONTINUOUS PREDICTION MODE
+[2026-02-18 14:35:10.304] [INFO] ================================================================================
+[2026-02-18 14:35:10.304] [INFO] Cooldown: 2.0s | Confidence threshold: 60%
+[2026-02-18 14:35:10.305] [INFO] 
+📊 Legend:
+[2026-02-18 14:35:10.306] [INFO]    ✅ = APPROVE (relaxed)
+[2026-02-18 14:35:10.307] [INFO]    ❌ = REJECT (focused)
+[2026-02-18 14:35:10.308] [INFO]    🤔 = UNSURE (low confidence)
+[2026-02-18 14:35:10.309] [INFO] --------------------------------------------------
+[2026-02-18 14:35:10.383] [INFO] 🤔 FOCUSED  | Approve: 42.9% | Reject: 57.1% | Conf: 57.1% | A/B: 2.014
+[2026-02-18 14:35:10.384] [INFO]    → 🤔 UNSURE – no action
+[2026-02-18 14:35:10.668] [INFO] ❌ FOCUSED  | Approve: 29.8% | Reject: 70.2% | Conf: 70.2% | A/B: 0.979
+[2026-02-18 14:35:10.669] [INFO]    → ❌ Sending REJECT
+[2026-02-18 14:35:10.670] [INFO] 📤 Sending: MOTOR_REJECT
+[2026-02-18 14:35:10.671] [INFO]    ⏳ Next action in 2.0s
+[2026-02-18 14:35:11.726] [INFO] 
+⛔ Continuous prediction stopped
+[2026-02-18 14:35:11.727] [INFO] 
+[2026-02-18 14:35:11.728] [INFO] ================================================================================
+[2026-02-18 14:35:11.728] [INFO]   📊 SESSION SUMMARY
+[2026-02-18 14:35:11.729] [INFO] ================================================================================
+[2026-02-18 14:35:11.731] [INFO] 
+Total predictions: 2
+[2026-02-18 14:35:11.731] [INFO]   ✅ APPROVE decisions: 0 (0.0%)
+[2026-02-18 14:35:11.732] [INFO]   ❌ REJECT decisions: 2 (100.0%)
+[2026-02-18 14:35:11.733] [INFO]   🤔 UNSURE (conf < 60%): 1 (50.0%)
+[2026-02-18 14:35:11.734] [INFO]   📈 Confident decisions: 1 (50.0%)
+[2026-02-18 14:35:11.736] [INFO] 
+Average confidence (confident only): 70.2%
+[2026-02-18 14:35:11.738] [INFO] 
+Average Alpha/Beta Ratio: 1.496
+[2026-02-18 14:35:11.742] [INFO] 
+📁 Detailed predictions saved to: prediction_logs/continuous_20260218_143511.csv
+[2026-02-18 14:35:13.858] [INFO] 
+[2026-02-18 14:35:13.860] [INFO] ================================================================================
+[2026-02-18 14:35:13.861] [INFO]   📊 BASELINE COLLECTION (Relaxed State)
+[2026-02-18 14:35:13.862] [INFO] ================================================================================
+[2026-02-18 14:35:13.862] [INFO] 🧘 Relax completely for the next few seconds...
+[2026-02-18 14:35:13.863] [INFO]    • Close your eyes
+[2026-02-18 14:35:13.864] [INFO]    • Breathe slowly
+[2026-02-18 14:35:13.865] [INFO]    • Clear your mind
+[2026-02-18 14:35:13.865] [INFO]    ⏳ Starting in 5...
+[2026-02-18 14:35:14.867] [INFO]    ⏳ Starting in 4...
