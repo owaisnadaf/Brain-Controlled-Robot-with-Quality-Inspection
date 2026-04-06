@@ -1,9 +1,11 @@
 /*
- * COMPLETE BRAIN-CONTROLLED QUALITY INSPECTION SYSTEM
+ * COMPLETE BRAIN-CONTROLLED QUALITY INSPECTION SYSTEM - UI VERSION
  * Controls: 
  *   - BioAmp EXG Pill (EEG) for brain signal detection
  *   - Conveyor Belt Motor (continuous running)
  *   - Rejection Rack Motor (fires on REJECT command)
+ * 
+ * UPDATED: Fixed timing (1400ms retract) and added REJECTION_DONE signal
  * 
  * ==================== PIN CONNECTIONS ====================
  * ARDUINO UNO    ->    L298N MOTOR DRIVER (Channel A - Conveyor)
@@ -39,12 +41,13 @@
  * 12V Supply GND ->    L298N GND
  * 
  * ==================== SYSTEM LOGIC ====================
- * - Conveyor runs continuously when system is active
+ * - Conveyor runs on command from Python
  * - EEG sampled at 512Hz and sent to Python
  * - Python detects mental state:
  *   - APPROVE (Relaxed) = No action, product passes
  *   - REJECT (Focused) = Trigger rejection mechanism
- * - Rejection mechanism: Push (1.2s) → Settle (0.5s) → Retract (1.2s)
+ * - Rejection mechanism: Push (1.2s) → Settle (0.5s) → Retract (1.4s)
+ * - REJECTION_DONE signal sent when rack returns home
  */
 
 // ==================== CONFIGURATION ====================
@@ -69,11 +72,13 @@
 #define RETRACT_SPEED 180        // Speed when retracting rack
 
 // Rejection Motor Timing (milliseconds)
-#define PUSH_DURATION 1200       // Rack extension time
-#define RETRACT_DURATION 1200    // Rack retraction time
-#define SETTLE_DELAY 500         // Pause at full extension
+#define PUSH_DURATION 1200       // Rack extension time (1.2s)
+#define RETRACT_DURATION 1400    // Rack retraction time (1.4s) - FIXED!
+#define SETTLE_DELAY 500         // Pause at full extension (0.5s)
 
-// Debug mode
+// Total rejection cycle: 1200 + 500 + 1400 = 3100ms (3.1s)
+
+// Debug mode (set to 0 to disable debug messages for better performance)
 #define DEBUG_MODE 1
 
 // ==================== STATE MACHINE ====================
@@ -92,6 +97,7 @@ unsigned long sampleInterval = 1000000 / SAMPLE_RATE;  // microseconds
 // Rejection state machine
 RackState rackState = RACK_HOME;
 unsigned long stateStartTime = 0;
+bool rejectionCompleted = false;  // Flag to track completion
 
 // Counters
 unsigned long approvedCount = 0;
@@ -135,7 +141,8 @@ void setup() {
   
   // Signal Arduino is ready
   Serial.println("ARDUINO_READY");
-  Serial.println("✅ BCI SYSTEM WITH CONVEYOR");
+  Serial.println("BCI_SYSTEM_READY");
+  Serial.println("✅ BCI SYSTEM WITH CONVEYOR - UI VERSION");
   Serial.println("Commands: CONVEYOR_START, CONVEYOR_STOP, CONVEYOR_SPEED_XXX, MOTOR_REJECT, APPROVE, STATUS");
   delay(100);
   
@@ -145,18 +152,23 @@ void setup() {
     Serial.println("========================================");
     Serial.print("Sample Rate: "); Serial.print(SAMPLE_RATE); Serial.println(" Hz");
     Serial.print("Push Duration: "); Serial.print(PUSH_DURATION); Serial.println("ms");
+    Serial.print("Settle Delay: "); Serial.print(SETTLE_DELAY); Serial.println("ms");
+    Serial.print("Retract Duration: "); Serial.print(RETRACT_DURATION); Serial.println("ms");
+    Serial.print("Total Cycle: "); Serial.print(PUSH_DURATION + SETTLE_DELAY + RETRACT_DURATION); Serial.println("ms");
     Serial.println("Conveyor: ENA=5, IN1=6, IN2=7");
     Serial.println("Rejection: ENB=9, IN3=8, IN4=10");
     Serial.println("========================================");
   }
   
-  // LED blink to show ready
-  for(int i=0; i<2; i++) {
+  // LED blink to show ready (3 fast blinks for UI version)
+  for(int i=0; i<3; i++) {
     digitalWrite(LED_INDICATOR, HIGH);
     delay(100);
     digitalWrite(LED_INDICATOR, LOW);
     delay(100);
   }
+  
+  Serial.println("READY_FOR_COMMANDS");
 }
 
 // ==================== MAIN LOOP ====================
@@ -174,6 +186,7 @@ void handleEEGSampling() {
     lastSampleTime = now;
     int eegValue = analogRead(EEG_INPUT_PIN);
     
+    // Send raw EEG value (Python will filter)
     Serial.println(eegValue);
     totalEEGSamples++;
     
@@ -183,7 +196,7 @@ void handleEEGSampling() {
     
     lastEEGValue = eegValue;
     
-    // Blink LED for visual feedback (heartbeat)
+    // Blink LED for visual feedback (heartbeat - every 512 samples = 1 second)
     if (totalEEGSamples % SAMPLE_RATE == 0) {
       digitalWrite(LED_INDICATOR, !digitalRead(LED_INDICATOR));
     }
@@ -198,7 +211,15 @@ void handleRackStateMachine() {
   switch (rackState) {
     
     case RACK_HOME:
-      // Nothing to do
+      // Check if we just completed a rejection cycle
+      if (rejectionCompleted) {
+        rejectionCompleted = false;
+        // Send completion signal to Python
+        Serial.println("REJECTION_DONE");
+        if (DEBUG_MODE) {
+          Serial.println("RACK: REJECTION_CYCLE_COMPLETE");
+        }
+      }
       break;
       
     case RACK_PUSHING:
@@ -227,6 +248,7 @@ void handleRackStateMachine() {
       if (elapsed >= RETRACT_DURATION) {
         stopRejectionMotor();
         rackState = RACK_HOME;
+        rejectionCompleted = true;  // Flag for completion signal
         if (DEBUG_MODE) {
           Serial.println("RACK: HOME");
           Serial.println("READY_FOR_NEXT");
@@ -242,7 +264,7 @@ void startPush() {
   digitalWrite(REJECT_IN4, LOW);
   analogWrite(REJECT_ENB, PUSH_SPEED);
   if (DEBUG_MODE) {
-    Serial.println("REJECT:MOTOR PUSHING");
+    Serial.println("REJECT:MOTOR_PUSHING");
   }
 }
 
@@ -251,7 +273,7 @@ void startRetract() {
   digitalWrite(REJECT_IN4, HIGH);
   analogWrite(REJECT_ENB, RETRACT_SPEED);
   if (DEBUG_MODE) {
-    Serial.println("REJECT:MOTOR RETRACTING");
+    Serial.println("REJECT:MOTOR_RETRACTING");
   }
 }
 
@@ -260,7 +282,8 @@ void stopRejectionMotor() {
   digitalWrite(REJECT_IN4, LOW);
   analogWrite(REJECT_ENB, 0);
   if (DEBUG_MODE) {
-    Serial.println("REJECT:MOTOR STOPPED");
+    // Commented to reduce serial traffic during normal operation
+    // Serial.println("REJECT:MOTOR_STOPPED");
   }
 }
 
@@ -302,7 +325,8 @@ void checkSerialCommands() {
   if (cmd.length() == 0) return;
   
   if (DEBUG_MODE) {
-    Serial.print("CMD: "); Serial.println(cmd);
+    // Only print in debug mode to reduce serial traffic
+    // Serial.print("CMD: "); Serial.println(cmd);
   }
   
   // --- REJECT: Trigger rack push-retract cycle ---
@@ -312,14 +336,14 @@ void checkSerialCommands() {
       rackState = RACK_PUSHING;
       stateStartTime = millis();
       startPush();
-      Serial.println("RACK: PUSHING");
+      Serial.println("RACK:PUSHING");
       Serial.print("REJECTED:"); Serial.println(rejectedCount);
     } else {
-      Serial.println("RACK: BUSY");
+      Serial.println("RACK:BUSY");
     }
   }
   
-  // --- APPROVE: No motor action ---
+  // --- APPROVE: No motor action, just log ---
   else if (cmd == "APPROVE") {
     approvedCount++;
     Serial.println("APPROVED");
@@ -334,7 +358,7 @@ void checkSerialCommands() {
     stopConveyor();
   }
   else if (cmd.startsWith("CONVEYOR_SPEED_")) {
-    String speedStr = cmd.substring(15); // After "CONVEYOR_SPEED_"
+    String speedStr = cmd.substring(15);
     int speed = speedStr.toInt();
     setConveyorSpeed(speed);
   }
@@ -352,13 +376,22 @@ void checkSerialCommands() {
     stopRejectionMotor();
     Serial.println("TEST_RETRACT_DONE");
   }
+  else if (cmd == "TEST_CYCLE") {
+    if (rackState == RACK_HOME) {
+      rackState = RACK_PUSHING;
+      stateStartTime = millis();
+      startPush();
+      Serial.println("TEST_CYCLE_STARTED");
+    }
+  }
   
   // --- EMERGENCY STOP ---
   else if (cmd == "STOP" || cmd == "STOP_ALL") {
     stopRejectionMotor();
     stopConveyor();
     rackState = RACK_HOME;
-    Serial.println("EMERGENCY_STOP - ALL MOTORS STOPPED");
+    rejectionCompleted = false;
+    Serial.println("EMERGENCY_STOP_ALL_MOTORS_STOPPED");
   }
   
   // --- STATUS REQUEST ---
@@ -395,23 +428,29 @@ void checkSerialCommands() {
     #ifdef DEBUG_MODE
       #undef DEBUG_MODE
       #define DEBUG_MODE 0
+      Serial.println("DEBUG_MODE=0 (disabled)");
     #else
       #define DEBUG_MODE 1
+      Serial.println("DEBUG_MODE=1 (enabled)");
     #endif
-    Serial.print("DEBUG_MODE="); Serial.println(DEBUG_MODE);
   }
   
   // --- HELP ---
   else if (cmd == "HELP") {
-    Serial.println("Available commands:");
-    Serial.println("  CONVEYOR_START - Start conveyor");
-    Serial.println("  CONVEYOR_STOP - Stop conveyor");
-    Serial.println("  CONVEYOR_SPEED_XXX - Set speed (0-255)");
-    Serial.println("  MOTOR_REJECT - Trigger rejection mechanism");
-    Serial.println("  APPROVE - Log approval");
-    Serial.println("  STATUS - System status");
-    Serial.println("  STOP - Emergency stop all motors");
-    Serial.println("  RESET - Reset counters");
+    Serial.println("=== AVAILABLE COMMANDS ===");
+    Serial.println("CONVEYOR_START - Start conveyor belt");
+    Serial.println("CONVEYOR_STOP - Stop conveyor belt");
+    Serial.println("CONVEYOR_SPEED_XXX - Set speed (0-255)");
+    Serial.println("MOTOR_REJECT - Trigger rejection mechanism");
+    Serial.println("APPROVE - Log approval");
+    Serial.println("STATUS - Display system status");
+    Serial.println("STOP - Emergency stop all motors");
+    Serial.println("RESET - Reset counters");
+    Serial.println("TEST_PUSH - Test push motor (1s)");
+    Serial.println("TEST_RETRACT - Test retract motor (1s)");
+    Serial.println("TEST_CYCLE - Test full rejection cycle");
+    Serial.println("HELP - Show this menu");
+    Serial.println("==========================");
   }
 }
 
@@ -419,7 +458,7 @@ void checkSerialCommands() {
 void reportStatus() {
   unsigned long now = millis();
   
-  // Report signal quality every 5 seconds
+  // Report signal quality every 5 seconds (only in debug mode)
   if (DEBUG_MODE && now - lastStatusTime > STATUS_INTERVAL) {
     lastStatusTime = now;
     
@@ -434,7 +473,7 @@ void reportStatus() {
     } else if (range < 200) {
       Serial.println("SIGNAL_QUALITY: GOOD");
     } else {
-      Serial.println("SIGNAL_QUALITY: HIGH VARIATION");
+      Serial.println("SIGNAL_QUALITY: HIGH_VARIATION");
     }
     
     // Reset range for next period
